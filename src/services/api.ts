@@ -6,6 +6,7 @@ export const setToken = (token: string) => localStorage.setItem('access_token', 
 export const removeToken = () => localStorage.removeItem('access_token');
 export const getRefreshToken = () => localStorage.getItem('refresh_token');
 export const setRefreshToken = (token: string) => localStorage.setItem('refresh_token', token);
+export const removeRefreshToken = () => localStorage.removeItem('refresh_token');
 
 // API 요청 헬퍼
 const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
@@ -21,7 +22,8 @@ const apiRequest = async (endpoint: string, options: RequestInit = {}) => {
   });
 
   if (!response.ok) {
-    throw new Error(`API Error: ${response.status}`);
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || `API Error: ${response.status}`);
   }
 
   return response.json();
@@ -77,6 +79,9 @@ export const chatApi = {
       body: JSON.stringify(message),
     });
   },
+  getMessages: async (sessionId: string) => {
+    return apiRequest(`/chat/sessions/${sessionId}/messages`);
+  },
 };
 
 // 검색 API
@@ -86,5 +91,90 @@ export const searchApi = {
   },
   autocompleteSupplements: async (query: string) => {
     return apiRequest(`/search/supplements?q=${encodeURIComponent(query)}`);
+  },
+};
+
+// 의도 분류 API
+export const intentApi = {
+  classify: async (userInput: string) => {
+    return apiRequest('/intent/classify', {
+      method: 'POST',
+      body: JSON.stringify({ user_input: userInput }),
+    });
+  },
+};
+
+// SSE 기반 상호작용 분석
+export const interactionSSE = {
+  stream: (
+    data: {
+      medications: string[];
+      supplements: string[];
+      mode?: 'simple' | 'thinking';
+    },
+    callbacks: {
+      onProgress?: (step: number, message: string) => void;
+      onStream?: (content: string) => void;
+      onResult?: (result: any) => void;
+      onError?: (error: string) => void;
+    }
+  ) => {
+    const token = getToken();
+    const controller = new AbortController();
+
+    fetch(`${API_BASE_URL}/interaction/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify(data),
+      signal: controller.signal,
+    }).then(async (response) => {
+      if (!response.ok) {
+        throw new Error('스트리밍 시작 실패');
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) return;
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const eventData = JSON.parse(line.slice(6));
+
+              if (eventData.type === 'progress' && callbacks.onProgress) {
+                callbacks.onProgress(eventData.step, eventData.message);
+              } else if (eventData.type === 'stream' && callbacks.onStream) {
+                callbacks.onStream(eventData.content);
+              } else if (eventData.type === 'result' && callbacks.onResult) {
+                callbacks.onResult(eventData.data);
+              } else if (eventData.type === 'error' && callbacks.onError) {
+                callbacks.onError(eventData.message);
+              }
+            } catch (e) {
+              // JSON 파싱 실패 무시
+            }
+          }
+        }
+      }
+    }).catch((error) => {
+      if (error.name !== 'AbortError' && callbacks.onError) {
+        callbacks.onError(error.message);
+      }
+    });
+
+    return () => controller.abort();
   },
 };
