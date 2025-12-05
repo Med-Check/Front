@@ -178,3 +178,19 @@ export const interactionSSE = {
     return () => controller.abort();
   },
 };
+
+// 약물 정보 API
+export const drugInfoApi = {
+  searchProducts: async (keyword: string) => {
+    return apiRequest(`/drug/search?keyword=${encodeURIComponent(keyword)}`);
+  },
+  searchSupplements: async (keyword: string) => {
+    return apiRequest(`/supplement/search?keyword=${encodeURIComponent(keyword)}`);
+  },
+  getProductDetail: async (query: string, productName: string) => {
+    return apiRequest('/drug/detail', {
+      method: 'POST',
+      body: JSON.stringify({ query, product_name: productName }),
+    });
+  },
+};
