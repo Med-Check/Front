@@ -194,3 +194,65 @@ export const drugInfoApi = {
     });
   },
 };
+
+// 보고서 API
+export const reportApi = {
+  getLatestReport: async () => {
+    return apiRequest('/report/latest');
+  },
+  streamAnalysis: (callbacks: {
+    onProgress?: (step: number, message: string) => void;
+    onComplete?: (data: any) => void;
+    onError?: (error: string) => void;
+  }) => {
+    const token = getToken();
+    const controller = new AbortController();
+
+    fetch(`${API_BASE_URL}/report/analyze`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      signal: controller.signal,
+    }).then(async (response) => {
+      if (!response.ok) throw new Error('분석 시작 실패');
+
+      const reader = response.body?.getReader();
+      if (!reader) return;
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              if (data.type === 'progress' && callbacks.onProgress) {
+                callbacks.onProgress(data.step, data.message);
+              } else if (data.type === 'complete' && callbacks.onComplete) {
+                callbacks.onComplete(data);
+              } else if (data.type === 'error' && callbacks.onError) {
+                callbacks.onError(data.message);
+              }
+            } catch (e) {}
+          }
+        }
+      }
+    }).catch((err) => {
+      if (err.name !== 'AbortError' && callbacks.onError) {
+        callbacks.onError(err.message);
+      }
+    });
+
+    return () => controller.abort();
+  },
+};
