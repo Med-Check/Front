@@ -1,16 +1,19 @@
+import React from 'react';
+
 interface SubmitButtonProps {
-  text: string;
-  isLoading?: boolean;
+  isLoading: boolean;
+  loadingText: string;
+  children: React.ReactNode;
 }
 
-const SubmitButton = ({ text, isLoading }: SubmitButtonProps) => {
+const SubmitButton: React.FC<SubmitButtonProps> = ({ isLoading, loadingText, children }) => {
   return (
     <button
       type="submit"
       disabled={isLoading}
-      className="w-full py-2 px-4 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
+      className="w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 transition-colors font-medium disabled:bg-indigo-400 disabled:cursor-not-allowed"
     >
-      {isLoading ? '처리 중...' : text}
+      {isLoading ? loadingText : children}
     </button>
   );
 };
