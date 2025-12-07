@@ -1,84 +1,100 @@
+import React from 'react';
+import { Check, X } from 'lucide-react';
+import { SearchableDropdown } from '../common';
+
 interface ProductCandidate {
-  name: string;
-  type: 'medication' | 'supplement';
+  product_name: string;
+  ingredients: string[];
+}
+
+interface PendingProductSelection {
+  query: string;
+  candidates: ProductCandidate[];
+  selectedIndex: number | null;
+  selectedProduct?: string;
 }
 
 interface ProductSelectionUIProps {
-  candidates: ProductCandidate[];
-  selectedProducts: ProductCandidate[];
-  onSelect: (product: ProductCandidate) => void;
-  onConfirm: () => void;
+  pendingProductSelection: PendingProductSelection | null;
+  isLoading: boolean;
+  onButtonClick: (index: number) => void;
+  onDropdownSelect: (productName: string) => void;
+  onDropdownConfirm: () => void;
   onCancel: () => void;
 }
 
-const ProductSelectionUI = ({
-  candidates,
-  selectedProducts,
-  onSelect,
-  onConfirm,
+const ProductSelectionUI: React.FC<ProductSelectionUIProps> = ({
+  pendingProductSelection,
+  isLoading,
+  onButtonClick,
+  onDropdownSelect,
+  onDropdownConfirm,
   onCancel,
-}: ProductSelectionUIProps) => {
-  const isSmallList = candidates.length < 10;
+}) => {
+  if (!pendingProductSelection || isLoading) return null;
+
+  const useDropdown = pendingProductSelection.candidates.length >= 10;
 
   return (
-    <div className="p-4 bg-gray-50 rounded-lg">
-      <p className="text-sm text-gray-600 mb-3">
-        여러 제품이 검색되었습니다. 분석할 제품을 선택해주세요:
-      </p>
-
-      {isSmallList ? (
-        <div className="flex flex-wrap gap-2 mb-4">
-          {candidates.map((product) => {
-            const isSelected = selectedProducts.some((p) => p.name === product.name);
-            return (
+    <div className="flex items-start space-x-3">
+      <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white text-sm font-medium flex-shrink-0">
+        AI
+      </div>
+      <div className="flex-1">
+        {useDropdown ? (
+          <div className="space-y-3 mt-2">
+            <SearchableDropdown
+              label="제품"
+              candidates={pendingProductSelection.candidates}
+              selectedValue={pendingProductSelection.selectedProduct}
+              onSelect={onDropdownSelect}
+              placeholder="제품명 또는 원료 검색..."
+            />
+            <div className="flex flex-wrap gap-2">
+              {pendingProductSelection.selectedProduct && (
+                <button
+                  onClick={onDropdownConfirm}
+                  className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>선택 완료</span>
+                </button>
+              )}
               <button
-                key={product.name}
-                onClick={() => onSelect(product)}
-                className={`px-3 py-1.5 rounded-full text-sm ${
-                  isSelected
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-white border border-gray-300 hover:border-blue-500'
-                }`}
+                onClick={onCancel}
+                className="flex items-center space-x-2 px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors"
               >
-                {product.name}
-                <span className="ml-1 text-xs opacity-70">
-                  ({product.type === 'medication' ? '약물' : '영양제'})
-                </span>
+                <X className="w-4 h-4" />
+                <span>취소</span>
               </button>
-            );
-          })}
-        </div>
-      ) : (
-        <select
-          onChange={(e) => {
-            const product = candidates.find((c) => c.name === e.target.value);
-            if (product) onSelect(product);
-          }}
-          className="w-full p-2 border rounded-lg mb-4"
-        >
-          <option value="">제품 선택...</option>
-          {candidates.map((product) => (
-            <option key={product.name} value={product.name}>
-              {product.name} ({product.type === 'medication' ? '약물' : '영양제'})
-            </option>
-          ))}
-        </select>
-      )}
-
-      <div className="flex gap-2">
-        <button
-          onClick={onConfirm}
-          disabled={selectedProducts.length === 0}
-          className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50"
-        >
-          선택 완료 ({selectedProducts.length}개)
-        </button>
-        <button
-          onClick={onCancel}
-          className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-100"
-        >
-          취소
-        </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {pendingProductSelection.candidates.map((candidate, index) => (
+              <button
+                key={index}
+                onClick={() => onButtonClick(index)}
+                className="flex flex-col items-start px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-left"
+              >
+                <span className="font-medium">{candidate.product_name}</span>
+                {candidate.ingredients.length > 0 && (
+                  <span className="text-xs text-blue-200 mt-1">
+                    성분: {candidate.ingredients.slice(0, 2).join(', ')}
+                    {candidate.ingredients.length > 2 && ' ...'}
+                  </span>
+                )}
+              </button>
+            ))}
+            <button
+              onClick={onCancel}
+              className="flex items-center space-x-2 px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors"
+            >
+              <X className="w-4 h-4" />
+              <span>취소</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
