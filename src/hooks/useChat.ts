@@ -1,11 +1,21 @@
 import { useState, useCallback } from 'react';
 import { Message } from '../types';
 
-export const useChat = () => {
-  const [messages, setMessages] = useState<Message[]>([]);
+/**
+ * 채팅 메시지 관리 커스텀 훅
+ * 메시지 추가, 업데이트 등의 상태 관리를 캡슐화
+ */
+export const useChat = (initialMessages: Message[] = []) => {
+  const [messages, setMessages] = useState<Message[]>(initialMessages);
 
-  const addMessage = useCallback((message: Message) => {
-    setMessages((prev) => [...prev, message]);
+  const addMessage = useCallback((message: Omit<Message, 'id' | 'timestamp'>) => {
+    const newMessage: Message = {
+      id: Date.now().toString(),
+      timestamp: new Date(),
+      ...message,
+    };
+    setMessages((prev) => [...prev, newMessage]);
+    return newMessage;
   }, []);
 
   const updateLastMessage = useCallback((content: string) => {
@@ -24,8 +34,8 @@ export const useChat = () => {
     setMessages([]);
   }, []);
 
-  const setMessagesFromSession = useCallback((msgs: Message[]) => {
-    setMessages(msgs);
+  const setMessagesFromSession = useCallback((sessionMessages: Message[]) => {
+    setMessages(sessionMessages);
   }, []);
 
   return {
